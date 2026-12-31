@@ -1,0 +1,25 @@
+name: Prices
+on:
+  schedule: [{cron: '11,41 * * * *'}]
+  workflow_dispatch:
+concurrency: {group: prices, cancel-in-progress: false}   # the service allows one request at a time
+permissions: {contents: write, actions: write}
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the list
+        env: {FUEL_CLIENT_ID: '${{ secrets.FUEL_CLIENT_ID }}', FUEL_CLIENT_SECRET: '${{ secrets.FUEL_CLIENT_SECRET }}'}
+        run: mkdir -p "$RUNNER_TEMP/out" && python3 prices.py "$RUNNER_TEMP/out/prices.json"
+      - name: Publish it   # one commit, replaced each time, so the repository never grows
+        env: {TOKEN: '${{ github.token }}'}
+        run: |
+          cd "$RUNNER_TEMP/out" && git init -q -b prices && git add prices.json
+          git -c user.name=prices -c user.email=prices@users.noreply.github.com commit -qm "Latest prices"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" prices
+      - name: Keep the timer on   # GitHub pauses timers on quiet repositories
+        if: always()
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/enable"
