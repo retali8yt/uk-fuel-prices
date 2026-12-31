@@ -18,7 +18,7 @@ def ask(path, body=None, token=None):
             return json.load(urllib.request.urlopen(urllib.request.Request(B+path, data=body and json.dumps(body).encode(), headers=h), timeout=60))
         except urllib.error.HTTPError as e:
             if e.code in (404, 400) and token: return []  # past the last page
-            if go == 3: sys.exit('Fuel Finder answered %d' % e.code)
+            if go == 3: sys.exit('Fuel Finder answered %d (%s): %s' % (e.code, e.headers.get('server', ''), re.sub(r'<[^>]*>|\s+', ' ', e.read(3000).decode('utf-8', 'replace'))[:300]))
         except OSError:
             if go == 3: sys.exit('Fuel Finder could not be reached')
         finally: signal.alarm(0)
